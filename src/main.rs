@@ -1471,6 +1471,7 @@ struct HostConfig {
     app_public_server_url: Option<String>,
     app_lan_server_url: Option<String>,
     eutherbooks_server_urls: Vec<String>,
+    euthersurfer_license_test_only: bool,
     euthersurfer_commerce_enabled: bool,
     euthersurfer_sales_enabled: bool,
     euthersurfer_restores_enabled: bool,
@@ -2424,11 +2425,18 @@ fn new_bridge_state(emulator: Emulator) -> BridgeState {
 
 fn serve_host_server(emulator: Emulator) -> io::Result<()> {
     let config = load_host_config()?;
+    let license_test = config.euthersurfer_license_test_only;
+    let purchase_ledger = if license_test {
+        "euthersurfer-license-test-purchases.json"
+    } else {
+        "euthersurfer-purchases.json"
+    };
     let euthersurfer_commerce = Arc::new(euthersurfer_commerce::EutherSurferCommerce::new(
-        config.euthersurfer_commerce_enabled,
-        config.euthersurfer_sales_enabled,
-        config.euthersurfer_restores_enabled,
-        host_dir().join("euthersurfer-purchases.json"),
+        license_test,
+        license_test || config.euthersurfer_commerce_enabled,
+        license_test || config.euthersurfer_sales_enabled,
+        license_test || config.euthersurfer_restores_enabled,
+        host_dir().join(purchase_ledger),
         config
             .euthersurfer_google_service_account_file
             .as_deref()
@@ -23799,6 +23807,8 @@ fn load_host_config() -> io::Result<HostConfig> {
         .filter(|url| !url.is_empty())
         .map(|url| url.trim_end_matches('/').to_string())
         .collect();
+    let euthersurfer_license_test_only =
+        parse_toml_bool(&contents, "euthersurfer_license_test_only").unwrap_or(false);
     let euthersurfer_commerce_enabled =
         parse_toml_bool(&contents, "euthersurfer_commerce_enabled").unwrap_or(false);
     let euthersurfer_sales_enabled =
@@ -23830,6 +23840,7 @@ fn load_host_config() -> io::Result<HostConfig> {
         app_public_server_url,
         app_lan_server_url,
         eutherbooks_server_urls,
+        euthersurfer_license_test_only,
         euthersurfer_commerce_enabled,
         euthersurfer_sales_enabled,
         euthersurfer_restores_enabled,
@@ -27752,7 +27763,7 @@ mod tests {
         let policy = include_str!("../webview/sakura-sprint-privacy.html");
         for required in [
             "Sakura Sprint – integritetspolicy",
-            "Policyversion 2026-08-18",
+            "Policyversion 2026-11-30",
             "utan konto",
             "grova händelser i vuxenzonens butiksflöde",
             "väntande, avbrutet",
@@ -27766,7 +27777,7 @@ mod tests {
             "31 dagar",
             "12 veckor",
             "366 dagar",
-            "Framtida köp är tekniskt förberedda men avstängda",
+            "licenstestare göra testköp efter vuxenkontroll",
             "github.com/NichlasEk/EutherSurfer/issues",
         ] {
             assert!(

@@ -342,12 +342,16 @@ struct CachedAccessToken {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct GoogleProductPurchaseV2 {
+    test_purchase_context: Option<GoogleTestPurchaseContext>,
     #[serde(default)]
     product_line_item: Vec<GoogleProductLineItem>,
     purchase_state_context: Option<GooglePurchaseStateContext>,
     acknowledgement_state: Option<String>,
     purchase_completion_time: Option<String>,
 }
+
+#[derive(Deserialize)]
+struct GoogleTestPurchaseContext {}
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -392,6 +396,7 @@ struct GoogleTokenPagination {
 }
 
 pub struct GooglePlayPurchaseProvider {
+    license_test_only: bool,
     client: reqwest::blocking::Client,
     client_email: String,
     private_key_id: Option<String>,
@@ -400,7 +405,7 @@ pub struct GooglePlayPurchaseProvider {
 }
 
 impl GooglePlayPurchaseProvider {
-    fn from_file(path: &PathBuf) -> Result<Self, PlayProviderError> {
+    fn from_file(path: &PathBuf, license_test_only: bool) -> Result<Self, PlayProviderError> {
         let bytes = fs::read(path).map_err(|_| PlayProviderError::Unavailable)?;
         if bytes.len() > MAX_PROVIDER_BODY_BYTES as usize {
             return Err(PlayProviderError::Rejected);
@@ -431,6 +436,7 @@ impl GooglePlayPurchaseProvider {
             .map_err(|_| PlayProviderError::Unavailable)?;
         Ok(Self {
             client,
+            license_test_only,
             client_email: account.client_email,
             private_key_id: account.private_key_id,
             encoding_key,
@@ -688,6 +694,7 @@ impl PlayPurchaseProvider for GooglePlayPurchaseProvider {
             return classify_purchase(
                 purchase.as_ref().ok_or(PlayProviderError::Rejected)?,
                 product_id,
+                self.license_test_only,
             );
         }
         if matches!(status.as_u16(), 400 | 404 | 410) {
@@ -817,7 +824,11 @@ fn read_bounded_body(
 fn classify_purchase(
     purchase: &GoogleProductPurchaseV2,
     expected_product_id: &str,
+    license_test_only: bool,
 ) -> Result<PlayPurchaseState, PlayProviderError> {
+    if license_test_only && purchase.test_purchase_context.is_none() {
+        return Err(PlayProviderError::Rejected);
+    }
     let state = purchase
         .purchase_state_context
         .as_ref()
@@ -995,6 +1006,7 @@ pub struct EutherSurferCommerce {
 
 impl EutherSurferCommerce {
     pub fn new(
+        license_test_only: bool,
         enabled: bool,
         sales_enabled: bool,
         restores_enabled: bool,
@@ -1006,7 +1018,7 @@ impl EutherSurferCommerce {
     ) -> Self {
         let provider: Arc<dyn PlayPurchaseProvider> = service_account_path
             .as_ref()
-            .and_then(|path| GooglePlayPurchaseProvider::from_file(path).ok())
+            .and_then(|path| GooglePlayPurchaseProvider::from_file(path, license_test_only).ok())
             .map(|provider| Arc::new(provider) as Arc<dyn PlayPurchaseProvider>)
             .unwrap_or_else(|| Arc::new(DisabledPlayPurchaseProvider));
         let rtdn_authenticator: Arc<dyn RtdnAuthenticator> = rtdn_audience
@@ -1252,13 +1264,6 @@ impl EutherSurferCommerce {
         authorization: Option<&str>,
         now_ms: u64,
     ) -> CommerceHttpResponse {
-        if !self.enabled {
-            return CommerceHttpResponse::error(
-                503,
-                "commerce_disabled",
-                "Sakura Sprint commerce is not enabled",
-            );
-        }
         if !self.provider.configured() {
             return CommerceHttpResponse::error(
                 503,
@@ -1307,28 +1312,12 @@ impl EutherSurferCommerce {
                 );
             }
         }
-        let _guard = match self.rtdn_lock.lock() {
-            Ok(guard) => guard,
-            Err(_) => {
-                return CommerceHttpResponse::error(
-                    503,
-                    "rtdn_unavailable",
-                    "RTDN processing is temporarily unavailable",
-                );
-            }
-        };
         let envelope: PubSubPushEnvelope = match serde_json::from_slice(body) {
             Ok(envelope) => envelope,
             Err(_) => return invalid_rtdn(),
         };
         if !valid_pubsub_envelope(&envelope) {
             return invalid_rtdn();
-        }
-        let message_fingerprint = token_fingerprint(&envelope.message.message_id);
-        match self.rtdn_was_processed(&message_fingerprint) {
-            Ok(true) => return rtdn_accepted(true),
-            Ok(false) => {}
-            Err(_) => return provider_error_response(PlayProviderError::Unavailable),
         }
         let decoded = match BASE64_STANDARD.decode(envelope.message.data.as_bytes()) {
             Ok(decoded) if decoded.len() <= MAX_BODY_BYTES => decoded,
@@ -1342,6 +1331,36 @@ impl EutherSurferCommerce {
             return invalid_rtdn();
         }
 
+        if let Some(test) = notification.test_notification.as_ref() {
+            if test.get("version").and_then(serde_json::Value::as_str) != Some("1.0") {
+                return invalid_rtdn();
+            }
+            eprintln!("[sakura-rtdn] authenticated Play test notification received");
+            return rtdn_accepted(false);
+        }
+        if !self.enabled {
+            return CommerceHttpResponse::error(
+                503,
+                "commerce_disabled",
+                "Sakura Sprint commerce is not enabled",
+            );
+        }
+        let _guard = match self.rtdn_lock.lock() {
+            Ok(guard) => guard,
+            Err(_) => {
+                return CommerceHttpResponse::error(
+                    503,
+                    "rtdn_unavailable",
+                    "RTDN processing is temporarily unavailable",
+                );
+            }
+        };
+        let message_fingerprint = token_fingerprint(&envelope.message.message_id);
+        match self.rtdn_was_processed(&message_fingerprint) {
+            Ok(true) => return rtdn_accepted(true),
+            Ok(false) => {}
+            Err(_) => return provider_error_response(PlayProviderError::Unavailable),
+        }
         let result = if let Some(one_time) = notification.one_time_product_notification.as_ref() {
             self.process_rtdn_one_time(one_time, now_ms)
         } else if let Some(voided) = notification.voided_purchase_notification.as_ref() {
@@ -2171,7 +2190,7 @@ mod tests {
             "CONSUMPTION_STATE_YET_TO_BE_CONSUMED",
         );
         assert_eq!(
-            classify_purchase(&pending_ack, product_id),
+            classify_purchase(&pending_ack, product_id, false),
             Ok(PlayPurchaseState::Purchased {
                 acknowledged: false
             })
@@ -2181,8 +2200,32 @@ mod tests {
             ..pending_ack
         };
         assert_eq!(
-            classify_purchase(&acknowledged, product_id),
+            classify_purchase(&acknowledged, product_id, false),
             Ok(PlayPurchaseState::Purchased { acknowledged: true })
+        );
+    }
+
+    #[test]
+    fn internal_license_test_requires_google_test_purchase_context() {
+        let product_id = "sakura_sprint.supporter.sakura.v1";
+        let mut purchase = google_purchase(
+            "PURCHASED",
+            product_id,
+            "ACKNOWLEDGEMENT_STATE_PENDING",
+            1,
+            1,
+            "CONSUMPTION_STATE_YET_TO_BE_CONSUMED",
+        );
+        assert_eq!(
+            classify_purchase(&purchase, product_id, true),
+            Err(PlayProviderError::Rejected)
+        );
+        purchase.test_purchase_context = Some(GoogleTestPurchaseContext {});
+        assert_eq!(
+            classify_purchase(&purchase, product_id, true),
+            Ok(PlayPurchaseState::Purchased {
+                acknowledged: false
+            })
         );
     }
 
@@ -2216,7 +2259,7 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                classify_purchase(&purchase, product_id),
+                classify_purchase(&purchase, product_id, false),
                 Ok(PlayPurchaseState::NotPurchased)
             );
         }
@@ -2229,7 +2272,7 @@ mod tests {
             "CONSUMPTION_STATE_YET_TO_BE_CONSUMED",
         );
         assert_eq!(
-            classify_purchase(&unknown, product_id),
+            classify_purchase(&unknown, product_id, false),
             Err(PlayProviderError::Rejected)
         );
     }
@@ -2249,7 +2292,10 @@ mod tests {
                 1,
                 "CONSUMPTION_STATE_YET_TO_BE_CONSUMED",
             );
-            assert_eq!(classify_purchase(&purchase, product_id), Ok(expected));
+            assert_eq!(
+                classify_purchase(&purchase, product_id, false),
+                Ok(expected)
+            );
         }
     }
 
@@ -2317,6 +2363,51 @@ mod tests {
         assert_eq!(response.body["error"]["code"], "rtdn_unauthorized");
         assert_eq!(authenticator.calls.load(Ordering::Relaxed), 0);
         assert!(!response.body.to_string().contains("not-json"));
+    }
+
+    #[test]
+    fn disabled_commerce_accepts_only_authenticated_play_tests() {
+        let path = test_path("rtdn-test-only");
+        let provider = Arc::new(FakeProvider {
+            state: PlayPurchaseState::Purchased { acknowledged: true },
+            verifications: AtomicUsize::new(0),
+            acknowledgements: AtomicUsize::new(0),
+        });
+        let authenticator = Arc::new(FakeRtdnAuthenticator {
+            result: Ok(()),
+            calls: AtomicUsize::new(0),
+        });
+        let commerce = EutherSurferCommerce::with_controls(
+            false,
+            false,
+            false,
+            path.clone(),
+            provider.clone(),
+            authenticator,
+            None,
+        );
+        let mut notification = serde_json::json!({
+            "version": "1.0", "packageName": PACKAGE_NAME, "eventTimeMillis": "1786980000000",
+            "testNotification": { "version": "1.0" },
+        });
+        let test = rtdn_body("test", notification.clone());
+        let auth = Some("Bearer signed.oidc.token");
+        assert_eq!(commerce.rtdn(&test, None, 1).status, 401);
+        assert_eq!(commerce.rtdn(&test, auth, 1).status, 200);
+        let purchase = one_time_notification("sakura_sprint.supporter.sakura.v1", "fixture-token");
+        notification["oneTimeProductNotification"] = purchase["oneTimeProductNotification"].clone();
+        assert_eq!(
+            commerce
+                .rtdn(&rtdn_body("mixed", notification), auth, 1)
+                .status,
+            400
+        );
+        assert_eq!(
+            commerce.rtdn(&rtdn_body("sale", purchase), auth, 1).status,
+            503
+        );
+        assert_eq!(provider.verifications.load(Ordering::Relaxed), 0);
+        assert!(!path.exists());
     }
 
     #[test]

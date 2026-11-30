@@ -8718,6 +8718,7 @@ function workspaceWindowContentMarkup(windowName: WorkspaceWindow): string {
 
 type AppDownload = {
   sourceHref?: string;
+  playTestHref?: string;
   title: string;
   detail: string;
   platform: string;
@@ -8829,8 +8830,9 @@ const appDownloads: AppDownload[] = [
     title: "Sakura Sprint",
     detail: "Japanese macaque endless runner with six districts, tactical boss throws, daily challenges, temple cosmetics and global boards",
     platform: "Android phone · Game",
+    playTestHref: "https://play.google.com/apps/internaltest/4701693485171919232",
     href: "/downloads/EutherSurfer-1.1.4-preview-debug.apk",
-    status: "Preview APK · v1.1.4 · Personal top 10 · PB-only global posting · Tester feedback actions · Debug-signed",
+    status: "Internt köptest via Google Play · Separat förhands-APK 1.1.4",
   },
   {
     title: "EutherVox",
@@ -8915,7 +8917,8 @@ function appDownloadCardMarkup(app: AppDownload): string {
           <dd>${escapeHtml(app.status)}</dd>
         </div>
       </dl>
-      <a class="app-download-link" href="${escapeHtml(downloadHref)}">Ladda ner APK</a>
+      ${app.playTestHref ? `<a class="app-download-link" href="${escapeHtml(app.playTestHref)}">Internt köptest på Google Play</a>` : ""}
+      <a class="app-download-link" href="${escapeHtml(downloadHref)}">${app.playTestHref ? "Ladda ner förhands-APK" : "Ladda ner APK"}</a>
       ${app.sourceHref ? `<a class="app-download-link" href="${escapeHtml(app.sourceHref)}">Källkod (GPL)</a>` : ""}
     </article>
   `;
