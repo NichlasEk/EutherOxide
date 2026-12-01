@@ -364,7 +364,6 @@ struct GoogleProductLineItem {
 #[serde(rename_all = "camelCase")]
 struct GoogleProductOfferDetails {
     quantity: Option<i64>,
-    refundable_quantity: Option<i64>,
     consumption_state: Option<String>,
 }
 
@@ -857,7 +856,6 @@ fn classify_purchase(
         .ok_or(PlayProviderError::Rejected)?;
     if item.product_id != expected_product_id
         || offer.quantity != Some(1)
-        || offer.refundable_quantity != Some(1)
         || offer.consumption_state.as_deref() != Some("CONSUMPTION_STATE_YET_TO_BE_CONSUMED")
     {
         return Ok(PlayPurchaseState::NotPurchased);
@@ -2206,6 +2204,31 @@ mod tests {
     }
 
     #[test]
+    fn refund_without_revocation_preserves_owned_one_time_product() {
+        let product_id = "sakura_sprint.supporter.moonlight.v1";
+        for (state, expected) in [
+            (
+                "PURCHASED",
+                PlayPurchaseState::Purchased { acknowledged: true },
+            ),
+            ("CANCELLED", PlayPurchaseState::NotPurchased),
+        ] {
+            let purchase = google_purchase(
+                state,
+                product_id,
+                "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                1,
+                0,
+                "CONSUMPTION_STATE_YET_TO_BE_CONSUMED",
+            );
+            assert_eq!(
+                classify_purchase(&purchase, product_id, false),
+                Ok(expected)
+            );
+        }
+    }
+
+    #[test]
     fn internal_license_test_requires_google_test_purchase_context() {
         let product_id = "sakura_sprint.supporter.sakura.v1";
         let mut purchase = google_purchase(
@@ -2230,7 +2253,7 @@ mod tests {
     }
 
     #[test]
-    fn google_contract_rejects_wrong_product_refund_consumption_and_unknown_state() {
+    fn google_contract_rejects_wrong_product_consumption_and_unknown_state() {
         let product_id = "sakura_sprint.supporter.sakura.v1";
         for purchase in [
             google_purchase(
@@ -2239,14 +2262,6 @@ mod tests {
                 "ACKNOWLEDGEMENT_STATE_PENDING",
                 1,
                 1,
-                "CONSUMPTION_STATE_YET_TO_BE_CONSUMED",
-            ),
-            google_purchase(
-                "PURCHASED",
-                product_id,
-                "ACKNOWLEDGEMENT_STATE_PENDING",
-                1,
-                0,
                 "CONSUMPTION_STATE_YET_TO_BE_CONSUMED",
             ),
             google_purchase(
