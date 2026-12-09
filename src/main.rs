@@ -170,6 +170,8 @@ const LEGACY_EUTHERBEAM_0_1_0_ALPHA11_APK_PATH: &str =
 const DEFAULT_EUTHERSURFER_APK_PATH: &str = "/home/nichlas/EutherSurfer-1.1.1.apk";
 const PREVIEW_EUTHERSURFER_1_1_4_APK_PATH: &str =
     "/home/nichlas/EutherSurfer-1.1.4-preview-debug.apk";
+const FOLDTEST_EUTHERSURFER_1_2_0_APK_PATH: &str =
+    "/home/nichlas/SakuraSprint-1.2.0-foldtest-debug.apk";
 const LEGACY_EUTHERSURFER_1_1_0_APK_PATH: &str = "/home/nichlas/EutherSurfer-1.1.0.apk";
 const LEGACY_EUTHERSURFER_1_0_6_APK_PATH: &str = "/home/nichlas/EutherSurfer-1.0.6.apk";
 const LEGACY_EUTHERSURFER_1_0_5_APK_PATH: &str = "/home/nichlas/EutherSurfer-1.0.5.apk";
@@ -191,7 +193,7 @@ const LEGACY_EUTHERSURFER_0_1_4_APK_PATH: &str = "/home/nichlas/EutherSurfer-0.1
 const LEGACY_EUTHERSURFER_0_3_0_APK_PATH: &str = "/home/nichlas/EutherSurfer-0.3.0-debug.apk";
 const LEGACY_EUTHERSURFER_0_3_1_APK_PATH: &str = "/home/nichlas/EutherSurfer-0.3.1-debug.apk";
 const LEGACY_EUTHERSURFER_0_3_2_APK_PATH: &str = "/home/nichlas/EutherSurfer-0.3.2-debug.apk";
-const DEFAULT_EUTHERVOX_APK_PATH: &str = "/home/nichlas/EutherVox-0.20.0-beta7-debug.apk";
+const DEFAULT_EUTHERVOX_APK_PATH: &str = "/home/nichlas/EutherVox-0.20.0-beta9-debug.apk";
 const LEGACY_EUTHERVOX_0_19_0_BETA34_APK_PATH: &str = "/home/nichlas/EutherVox-0.19.0-beta34-debug.apk";
 const LEGACY_EUTHERVOX_0_19_0_BETA33_APK_PATH: &str = "/home/nichlas/EutherVox-0.19.0-beta33-debug.apk";
 const LEGACY_EUTHERVOX_0_19_0_BETA32_APK_PATH: &str = "/home/nichlas/EutherVox-0.19.0-beta32-debug.apk";
@@ -3094,11 +3096,19 @@ fn handle_host_request(stream: &mut TcpStream, state: &HostState) -> io::Result<
                 "EutherShould APK is not available",
             )
         }
-        ("GET", "/downloads/EutherShould-0.2.0-release-signed.apk" | "/downloads/euthershould.apk") => {
+        ("GET", "/downloads/EutherShould-0.2.0-release-signed.apk") => {
             send_android_apk(
                 stream,
                 Path::new("/home/nichlas/EutherShould/dist/EutherShould-0.2.0-release-signed.apk"),
                 "EutherShould-0.2.0-release-signed.apk",
+                "EutherShould APK is not available",
+            )
+        }
+        ("GET", "/downloads/EutherShould-0.3.0-release-signed.apk" | "/downloads/euthershould.apk") => {
+            send_android_apk(
+                stream,
+                Path::new("/home/nichlas/EutherShould/dist/EutherShould-0.3.0-release-signed.apk"),
+                "EutherShould-0.3.0-release-signed.apk",
                 "EutherShould APK is not available",
             )
         }
@@ -3165,6 +3175,18 @@ fn handle_host_request(stream: &mut TcpStream, state: &HostState) -> io::Result<
             }
             send_eutherreel_apk(stream, path)
         }
+        ("GET", "/downloads/EutherCharge-0.1.1-probe-debug.apk") => send_android_apk(
+            stream,
+            Path::new("/srv/eutheroxide-downloads/EutherCharge-0.1.1-probe-debug.apk"),
+            "EutherCharge-0.1.1-probe-debug.apk",
+            "EutherCharge APK is not available",
+        ),
+        ("GET", "/downloads/EutherCharge-0.1.0-probe-debug.apk") => send_android_apk(
+            stream,
+            Path::new("/srv/eutheroxide-downloads/EutherCharge-0.1.0-probe-debug.apk"),
+            "EutherCharge-0.1.0-probe-debug.apk",
+            "EutherCharge APK is not available",
+        ),
         ("GET", path) if is_eutherbeam_apk_download_path(path) => send_eutherbeam_apk(stream, path),
         ("GET", path) if is_euthersurfer_apk_download_path(path) => {
             send_euthersurfer_apk(stream, path)
@@ -12743,6 +12765,10 @@ fn send_euthersurfer_apk(stream: &mut TcpStream, path: &str) -> io::Result<()> {
             PREVIEW_EUTHERSURFER_1_1_4_APK_PATH,
             "EutherSurfer-1.1.4-preview-debug.apk",
         ),
+        "/downloads/SakuraSprint-1.2.0-foldtest-debug.apk" => (
+            FOLDTEST_EUTHERSURFER_1_2_0_APK_PATH,
+            "SakuraSprint-1.2.0-foldtest-debug.apk",
+        ),
         _ => (DEFAULT_EUTHERSURFER_APK_PATH, "EutherSurfer-1.1.1.apk"),
     };
     send_android_apk(
@@ -12782,6 +12808,7 @@ fn is_euthersurfer_apk_download_path(path: &str) -> bool {
             | "/downloads/EutherSurfer-1.1.0.apk"
             | "/downloads/EutherSurfer-1.1.1.apk"
             | "/downloads/EutherSurfer-1.1.4-preview-debug.apk"
+            | "/downloads/SakuraSprint-1.2.0-foldtest-debug.apk"
     )
 }
 
@@ -14050,9 +14077,10 @@ fn send_euthervox_apk(stream: &mut TcpStream, path: &str) -> io::Result<()> {
     let (apk_path, download_filename) = match path {
         "/downloads/EutherVox.apk" | "/downloads/EutherVox-debug.apk" => (
             DEFAULT_EUTHERVOX_APK_PATH,
-            "EutherVox-0.20.0-beta7-debug.apk",
+            "EutherVox-0.20.0-beta9-debug.apk",
         ),
-        "/downloads/EutherVox-0.20.0-beta7-debug.apk" => (DEFAULT_EUTHERVOX_APK_PATH, "EutherVox-0.20.0-beta7-debug.apk"),
+        "/downloads/EutherVox-0.20.0-beta9-debug.apk" => (DEFAULT_EUTHERVOX_APK_PATH, "EutherVox-0.20.0-beta9-debug.apk"),
+        "/downloads/EutherVox-0.20.0-beta7-debug.apk" => ("/home/nichlas/EutherVox-0.20.0-beta7-debug.apk", "EutherVox-0.20.0-beta7-debug.apk"),
         "/downloads/EutherVox-0.20.0-beta6-debug.apk" => ("/home/nichlas/EutherVox-0.20.0-beta6-debug.apk", "EutherVox-0.20.0-beta6-debug.apk"),
         "/downloads/EutherVox-0.20.0-beta4-debug.apk" => ("/home/nichlas/EutherVox-0.20.0-beta4-debug.apk", "EutherVox-0.20.0-beta4-debug.apk"),
         "/downloads/EutherVox-0.20.0-beta3-debug.apk" => ("/home/nichlas/EutherVox-0.20.0-beta3-debug.apk", "EutherVox-0.20.0-beta3-debug.apk"),
@@ -14117,7 +14145,7 @@ fn send_euthervox_apk(stream: &mut TcpStream, path: &str) -> io::Result<()> {
             "EutherVox-0.19.0-beta16-debug.apk",
         ),
         "/downloads/EutherVox-0.19.0-beta15-debug.apk" => (
-            DEFAULT_EUTHERVOX_APK_PATH,
+            "/home/nichlas/EutherVox-0.20.0-beta7-debug.apk",
             "EutherVox-0.20.0-beta7-debug.apk",
         ),
         "/downloads/EutherVox-0.19.0-beta14-debug.apk" => (
@@ -14283,6 +14311,7 @@ fn is_euthervox_apk_download_path(path: &str) -> bool {
         path,
         "/downloads/EutherVox.apk"
             | "/downloads/EutherVox-debug.apk"
+            | "/downloads/EutherVox-0.20.0-beta9-debug.apk"
             | "/downloads/EutherVox-0.20.0-beta7-debug.apk"
             | "/downloads/EutherVox-0.20.0-beta6-debug.apk"
             | "/downloads/EutherVox-0.20.0-beta4-debug.apk"
@@ -14371,6 +14400,8 @@ fn is_android_apk_download_path(path: &str) -> bool {
         || is_euthervox_apk_download_path(path)
         || is_euthertime_apk_download_path(path)
         || is_eutherreel_apk_download_path(path)
+        || path == "/downloads/EutherCharge-0.1.0-probe-debug.apk"
+        || path == "/downloads/EutherCharge-0.1.1-probe-debug.apk"
         || is_eutherbeam_apk_download_path(path)
         || is_euthersurfer_apk_download_path(path)
         || is_eutherping_apk_download_path(path)

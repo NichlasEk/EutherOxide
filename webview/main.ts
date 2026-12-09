@@ -8719,6 +8719,12 @@ function workspaceWindowContentMarkup(windowName: WorkspaceWindow): string {
 type AppDownload = {
   sourceHref?: string;
   playTestHref?: string;
+  extraSection?: {
+    heading: string;
+    detail: string;
+    href: string;
+    label: string;
+  };
   title: string;
   detail: string;
   platform: string;
@@ -8727,6 +8733,13 @@ type AppDownload = {
 };
 
 const appDownloads: AppDownload[] = [
+  {
+    title: "Hovkapellet",
+    detail: "Fem minuter till familjekris. Ge fredagsmiddagen en kunglig entré, en djup förolämpning eller en välförtjänt abdikation.",
+    platform: "Android 10+ · Musik",
+    href: "/projects/Hovkapellet-0.2.1-debug.apk",
+    status: "Test-APK · v0.2.1 · Tydligare pukvirvel på mobilhögtalare · Helt offline",
+  },
   {
     title: "Checkapa",
     detail: "Proceduriellt godkänd av apa: absurda apotekskontroller, byråkratiska svar, lokala rapporter och en tramsometer.",
@@ -8751,10 +8764,10 @@ const appDownloads: AppDownload[] = [
   },
   {
     title: "EutherShould",
-    detail: "Kungligt blågula väderråd: vad du bör göra och när. Dagens råd, frostnotiser och veckoplanering för din hemort – oberoende av mejlutskick.",
+    detail: "Kungligt blågula väderråd året runt: vinterläge med snö, halka, köldknäpp, däckskifte och reg.nr-bevakning för din hemort – oberoende av mejlutskick.",
     platform: "Android · Två hemskärmswidgetar",
-    href: "/downloads/EutherShould-0.2.0-release-signed.apk",
-    status: "0.2.0 · Signerad APK · System Regis",
+    href: "/downloads/EutherShould-0.3.0-release-signed.apk",
+    status: "0.3.0 · Signerad APK · System Regis",
   },
   {
     title: "EutherSync",
@@ -8820,6 +8833,13 @@ const appDownloads: AppDownload[] = [
     status: "Foundation APK · v0.2.9 · Screen stays awake during playback · Short-lived EutherID sessions · Cast",
   },
   {
+    title: "EutherCharge",
+    detail: "Lokalt C6-labb med Wi-Fi-provisionering, krypterad diagnostik och labjournal med JSON-export",
+    platform: "Android 10+ · ESP32 C6 · Provversion",
+    href: "/downloads/EutherCharge-0.1.1-probe-debug.apk",
+    status: "v0.1.1-probe · Förbättrat byte till hemnät · ADC och utgångsstyrning spärrade",
+  },
+  {
     title: "EutherBeam",
     detail: "Local Samsung, NEC and Android TV control with direct linked-player wake and non-blocking Samsung reconnect",
     platform: "Android phone · Samsung + NEC + Android TV",
@@ -8833,13 +8853,19 @@ const appDownloads: AppDownload[] = [
     playTestHref: "https://play.google.com/apps/internaltest/4701693485171919232",
     href: "/downloads/EutherSurfer-1.1.4-preview-debug.apk",
     status: "Internt köptest via Google Play · Separat förhands-APK 1.1.4",
+    extraSection: {
+      heading: "Vikbara & stora skärmar (Google Play 2027-test)",
+      detail: "Separat testapp (Sakura Sprint Fold Test · se.euther.sakurasprint.foldtest) för viktelefoner och stora skärmar. Påverkar inte vanliga Sakura Sprint. Inga riktiga köp.",
+      href: "/downloads/SakuraSprint-1.2.0-foldtest-debug.apk",
+      label: "Ladda ner Fold Test APK (1.2.0)",
+    },
   },
   {
     title: "EutherVox",
     detail: "Voice conversations plus spoken heat-pump, washer and locally controlled robot-vacuum reports",
     platform: "Android phone · Authenticated beta",
     href: "/downloads/EutherVox.apk",
-    status: "Beta APK · v0.20.0-beta.7 · Använder Beams parningar · TV på/av · Tydliga kommandosvar",
+    status: "Beta APK · v0.20.0-beta.9 · Dammsugarkarta med körspår, slutkarta och nypzoom",
   },
   {
     title: "EutherPing",
@@ -8920,6 +8946,13 @@ function appDownloadCardMarkup(app: AppDownload): string {
       ${app.playTestHref ? `<a class="app-download-link" href="${escapeHtml(app.playTestHref)}">Internt köptest på Google Play</a>` : ""}
       <a class="app-download-link" href="${escapeHtml(downloadHref)}">${app.playTestHref ? "Ladda ner förhands-APK" : "Ladda ner APK"}</a>
       ${app.sourceHref ? `<a class="app-download-link" href="${escapeHtml(app.sourceHref)}">Källkod (GPL)</a>` : ""}
+      ${app.extraSection ? `
+        <div class="app-download-extra" style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid rgba(255,255,255,0.14);">
+          <strong style="display:block;font-size:0.95em;">${escapeHtml(app.extraSection.heading)}</strong>
+          <span style="display:block;margin:0.25rem 0 0.55rem;opacity:0.85;font-size:0.88em;">${escapeHtml(app.extraSection.detail)}</span>
+          <a class="app-download-link" href="${escapeHtml(`${app.extraSection.href}?cache-bust=${Date.now()}`)}">${escapeHtml(app.extraSection.label)}</a>
+        </div>
+      ` : ""}
     </article>
   `;
 }
