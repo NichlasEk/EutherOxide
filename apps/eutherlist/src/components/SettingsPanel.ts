@@ -7,6 +7,7 @@ export function settingsPanelMarkup(
   open: boolean,
   activeListTitle: string,
   canEdit: boolean,
+  lastList: boolean,
 ): string {
   return `
     <aside class="settings-panel ${open ? "is-open" : ""}" id="settings-panel" aria-hidden="${open ? "false" : "true"}">
@@ -50,11 +51,12 @@ export function settingsPanelMarkup(
     </aside>
     <dialog class="confirm-dialog" id="delete-list-dialog" aria-labelledby="delete-list-dialog-title">
       <form method="dialog">
-        <strong id="delete-list-dialog-title">Är du säker?</strong>
-        <p>Listan “${escapeHtml(activeListTitle)}” och allt innehåll i den tas bort.</p>
+        <strong id="delete-list-dialog-title">Ta bort lista?</strong>
+        <p>Listan ”${escapeHtml(activeListTitle)}” och alla varor i den tas bort för alla som delar listan.</p>
+        ${lastList ? "<p>Det här är sista listan. En tom lista med namnet Hemmet skapas i stället.</p>" : ""}
         <div class="confirm-dialog-actions">
-          <button class="wide-button subtle" value="cancel" type="submit">Nej</button>
-          <button id="delete-list-confirm" class="wide-button danger" value="confirm" type="button">Ja</button>
+          <button class="wide-button subtle" value="cancel" type="submit" autofocus>Avbryt</button>
+          <button id="delete-list-confirm" class="wide-button danger" value="confirm" type="button">Ta bort</button>
         </div>
       </form>
     </dialog>

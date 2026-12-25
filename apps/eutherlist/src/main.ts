@@ -62,8 +62,9 @@ if (settings.token) {
 window.addEventListener("online", () => scheduleSync(50));
 
 function render(focusSearch = false): void {
+  const renderedList = settings.token ? getActiveList() : null;
   root.innerHTML = settings.token ? appMarkup() : loginMarkup();
-  bindCommonActions();
+  bindCommonActions(renderedList);
   if (settings.token) {
     bindListActions();
   } else {
@@ -218,14 +219,19 @@ function appMarkup(): string {
 
       <section class="list-summary">
         <strong>${openCount} kvar</strong>
-        ${checkedCount > 0 ? `<button id="clear-checked" type="button">Clear checked (${checkedCount})</button>` : ""}
+        ${checkedCount > 0 ? `<button id="clear-checked" type="button">Rensa klara (${checkedCount})</button>` : ""}
+        ${documentState.canEdit ? `<button id="list-delete" type="button" aria-label="Ta bort lista" title="Ta bort lista">
+          <svg width="26" height="26" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M16 2C8 2 3 7 3 14v4q0 4 6 5l1 6h3v-4h2v4h2v-4h2v4h3l1-6q6-1 6-5v-4C29 7 24 2 16 2ZM7 12l7 2q0 6-5 5-4-1-2-7Zm18 0-7 2q0 6 5 5 4-1 2-7Zm-9 5-2 5h4Z"/>
+          </svg>
+        </button>` : ""}
       </section>
 
       <section class="shopping-list" id="shopping-list">
         ${shoppingListMarkup({ ...documentState, items: activeList.items }, activeCategory)}
       </section>
 
-      ${settingsPanelMarkup(settings, settingsOpen, activeList.title, documentState.canEdit)}
+      ${settingsPanelMarkup(settings, settingsOpen, activeList.title, documentState.canEdit, documentState.lists.length === 1)}
     </main>
 `;
 }
@@ -291,7 +297,7 @@ function appIcon(): string {
   return settings.theme === "apothecary-dark" ? iconDark : iconLight;
 }
 
-function bindCommonActions(): void {
+function bindCommonActions(renderedList: ShoppingNamedList | null): void {
   document.querySelector<HTMLButtonElement>("#sync-now")?.addEventListener("click", () => {
     void syncNow();
   });
@@ -340,12 +346,19 @@ function bindCommonActions(): void {
     render();
   });
   const deleteListDialog = document.querySelector<HTMLDialogElement>("#delete-list-dialog");
-  document.querySelector<HTMLButtonElement>("#settings-delete-list")?.addEventListener("click", () => {
-    deleteListDialog?.showModal();
+  document.querySelectorAll<HTMLButtonElement>("#list-delete, #settings-delete-list").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (renderedList !== getActiveList()) {
+        renderRemoteUpdate();
+        return;
+      }
+      deleteListDialog?.showModal();
+    });
   });
   document.querySelector<HTMLButtonElement>("#delete-list-confirm")?.addEventListener("click", () => {
     deleteListDialog?.close("confirm");
-    deleteActiveList();
+    if (renderedList === getActiveList()) deleteActiveList();
+    else renderRemoteUpdate();
   });
 }
 
@@ -619,16 +632,24 @@ function scheduleSync(delayMs: number): void {
   }, delayMs);
 }
 
+let savingList = false;
+
 async function pushLocal(): Promise<void> {
-  if (!settings.token || !store.isDirty()) {
+  if (savingList || !settings.token || !store.isDirty()) {
     return;
   }
   setSyncState("syncing");
   try {
+    savingList = true;
     const localLists = documentState.lists;
     const api = new ShoppingApi(settings);
     const remote = await api.saveList(documentState);
     rememberActiveServer(api.activeServerUrl);
+    // Keep edits made while the previous snapshot was being saved.
+    if (localLists !== documentState.lists) {
+      scheduleSync(0);
+      return;
+    }
     activeListIndex = clampListIndex(activeListIndex);
     documentState = {
       ...remote,
@@ -642,6 +663,8 @@ async function pushLocal(): Promise<void> {
   } catch (error) {
     setSyncState(navigator.onLine ? "error" : "offline", syncErrorMessage(error));
     scheduleSync(5000);
+  } finally {
+    savingList = false;
   }
 }
 

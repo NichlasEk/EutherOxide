@@ -307,8 +307,24 @@ button {
   font-weight: 800;
 }
 
+.list-summary #list-delete {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0;
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 11%, transparent);
+}
+
+.list-summary #list-delete:active {
+  transform: scale(0.94);
+}
+
 .list-summary {
   display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   min-height: calc(40px * var(--eutherlist-font-scale));
@@ -604,6 +620,7 @@ button {
 }
 
 .confirm-dialog p {
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--text-muted);
   line-height: 1.4;
